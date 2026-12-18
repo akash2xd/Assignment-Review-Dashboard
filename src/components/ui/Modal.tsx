@@ -96,7 +96,7 @@ export function Modal({
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
           role="presentation"
         >
           <motion.div
@@ -125,7 +125,7 @@ export function Modal({
               sizeClasses[size]
             )}
           >
-            <div className="flex items-start justify-between gap-4 border-b border-subtle px-6 py-4">
+            <div className="flex items-start justify-between gap-4 border-b border-subtle px-4 sm:px-6 py-4">
               <div className="min-w-0">
                 <h2
                   id={titleId}
@@ -149,10 +149,10 @@ export function Modal({
               </button>
             </div>
 
-            <div className="overflow-y-auto px-6 py-5 flex-1">{children}</div>
+            <div className="overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 flex-1">{children}</div>
 
             {footer && (
-              <div className="flex items-center justify-end gap-2.5 border-t border-subtle px-6 py-4 bg-subtle/40 rounded-b-2xl">
+              <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-2.5 border-t border-subtle px-4 sm:px-6 py-3.5 sm:py-4 bg-subtle/40 rounded-b-2xl">
                 {footer}
               </div>
             )}
