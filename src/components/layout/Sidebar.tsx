@@ -1,17 +1,15 @@
 import {
   BookOpenCheck,
-  Bug,
   LayoutDashboard,
   LogOut,
-  RotateCcw,
   Users,
   ClipboardCheck,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useAssignments } from '../../hooks/useAssignments';
 import { cn } from '../../utils/cn';
 import { Avatar } from '../ui/Avatar';
 import { Badge } from '../ui/Badge';
+import { DemoToolsMenu } from './DemoToolsMenu';
 
 interface SidebarProps {
   activeSection: string;
@@ -20,7 +18,6 @@ interface SidebarProps {
 
 export function Sidebar({ activeSection, onSelectSection }: SidebarProps) {
   const { currentUser, logout } = useAuth();
-  const { simulateError, setSimulateError, resetDemoData, isLoading } = useAssignments();
 
   if (!currentUser) return null;
 
@@ -88,44 +85,12 @@ export function Sidebar({ activeSection, onSelectSection }: SidebarProps) {
             </button>
           );
         })}
-
-        <div className="pt-5">
-          <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
-            Demo Tools
-          </p>
-          <button
-            type="button"
-            onClick={() => setSimulateError(!simulateError)}
-            className={cn(
-              'w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-colors cursor-pointer',
-              simulateError
-                ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
-                : 'text-secondary hover:bg-subtle hover:text-primary'
-            )}
-          >
-            <span className="flex items-center gap-2.5">
-              <Bug className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Simulate API error
-            </span>
-            <span
-              className={cn(
-                'h-2 w-2 rounded-full',
-                simulateError ? 'bg-amber-500' : 'bg-slate-300 dark:bg-slate-600'
-              )}
-            />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void resetDemoData()}
-            disabled={isLoading}
-            className="mt-1 w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-secondary hover:bg-subtle hover:text-primary transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
-            Reset demo data
-          </button>
-        </div>
       </nav>
+
+      {/* Collapsible Demo Tools */}
+      <div className="border-t border-subtle px-3 py-2.5">
+        <DemoToolsMenu />
+      </div>
 
       {/* Current User Footer */}
       <div className="border-t border-subtle p-3 space-y-2.5">

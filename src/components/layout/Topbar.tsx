@@ -5,14 +5,15 @@ import {
   Check,
   ChevronDown,
   LogOut,
-  RotateCcw,
   Search,
   Users,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAssignments } from '../../hooks/useAssignments';
 import { Avatar } from '../ui/Avatar';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ThemeToggle } from '../ui/ThemeToggle';
+import { DemoToolsMenu } from './DemoToolsMenu';
 
 interface TopbarProps {
   searchQuery: string;
@@ -21,8 +22,9 @@ interface TopbarProps {
 
 export function Topbar({ searchQuery, onSearchChange }: TopbarProps) {
   const { currentUser, admins, students, switchUser, logout } = useAuth();
-  const { resetDemoData } = useAssignments();
+  const { resetDemoData, isLoading } = useAssignments();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -180,18 +182,13 @@ export function Topbar({ searchQuery, onSearchChange }: TopbarProps) {
                   </div>
 
                   <div className="border-t border-subtle p-1.5 space-y-1 bg-subtle/30">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        void resetDemoData();
+                    <DemoToolsMenu
+                      compact
+                      onRequestReset={() => {
                         setMenuOpen(false);
+                        setResetConfirmOpen(true);
                       }}
-                      className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-secondary hover:bg-subtle hover:text-primary transition-colors cursor-pointer"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                      Reset demo data
-                    </button>
+                    />
                     <button
                       type="button"
                       role="menuitem"
@@ -211,6 +208,19 @@ export function Topbar({ searchQuery, onSearchChange }: TopbarProps) {
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={resetConfirmOpen}
+        onClose={() => setResetConfirmOpen(false)}
+        onConfirm={() => {
+          void resetDemoData().finally(() => setResetConfirmOpen(false));
+        }}
+        title="Reset demo data?"
+        description="This will restore all seeded assignments and submissions immediately. Your current session will stay signed in, and any custom edits will be removed."
+        confirmLabel="Reset data"
+        variant="warning"
+        isLoading={isLoading}
+      />
     </header>
   );
 }
