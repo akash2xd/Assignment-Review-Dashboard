@@ -3,7 +3,7 @@
 A polished, responsive **Student Assignment & Review Dashboard** built with React 18, TypeScript, Tailwind CSS, and Framer Motion. It supports two distinct roles (**Student** and **Professor / Admin**) with seeded demo accounts, strict per-user data scoping, simulated API latency, and persistent `localStorage` storage.
 
 > **Live demo:** [assignment-review-dashboard-xd.vercel.app](https://assignment-review-dashboard-xd.vercel.app/)  
-> **Demo video:** _Add walkthrough video URL_
+> **Demo video:** _[Demo Video](https://www.loom.com/share/133f05b443084269994ec880b5f9f469)_
 
 ---
 
