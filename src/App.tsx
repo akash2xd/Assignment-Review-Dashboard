@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { MotionConfig, motion } from 'framer-motion';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 import { LoginPage } from './components/auth/LoginPage';
 import { RoleGuard } from './components/auth/RoleGuard';
@@ -9,66 +9,74 @@ import { ToastContainer } from './components/ui/Toast';
 import { AssignmentsProvider } from './context/AssignmentsContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { ToastProvider } from './context/ToastContext';
+import { ToastProvider, useToast } from './context/ToastContext';
 
 function DashboardRouter() {
   const { currentUser } = useAuth();
+  const { clearToasts } = useToast();
   const [activeSection, setActiveSection] = useState<string>('overview');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Reset navigation and search whenever the active user switches
+  // Reset transient UI state, active toasts, and scroll position on user change
   useEffect(() => {
     setActiveSection('overview');
     setSearchQuery('');
-  }, [currentUser?.id]);
+    clearToasts();
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0 });
+    }
+  }, [currentUser?.id, clearToasts]);
+
+  // Enter-only transitions with unique keys prevent AnimatePresence mode="wait"
+  // from stalling when switching users while child menus/modals are mounted.
+  if (!currentUser) {
+    return (
+      <motion.div
+        key="login"
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <LoginPage />
+      </motion.div>
+    );
+  }
 
   return (
-    <AnimatePresence mode="wait">
-      {!currentUser ? (
-        <motion.div
-          key="login"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.22 }}
-        >
-          <LoginPage />
-        </motion.div>
-      ) : (
-        <motion.div
-          key={`${currentUser.id}-${currentUser.role}`}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.22 }}
-        >
-          <AppShell
-            activeSection={activeSection}
-            onSelectSection={setActiveSection}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-          >
-            {currentUser.role === 'admin' ? (
-              <RoleGuard allowedRole="admin">
-                <AdminDashboard
-                  activeSection={activeSection}
-                  searchQuery={searchQuery}
-                  onSearchChange={setSearchQuery}
-                />
-              </RoleGuard>
-            ) : (
-              <RoleGuard allowedRole="student">
-                <StudentDashboard
-                  activeSection={activeSection}
-                  searchQuery={searchQuery}
-                  onSearchChange={setSearchQuery}
-                />
-              </RoleGuard>
-            )}
-          </AppShell>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <motion.div
+      key={`${currentUser.id}-${currentUser.role}`}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+    >
+      <AppShell
+        key={currentUser.id}
+        activeSection={activeSection}
+        onSelectSection={setActiveSection}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+      >
+        {currentUser.role === 'admin' ? (
+          <RoleGuard allowedRole="admin">
+            <AdminDashboard
+              key={currentUser.id}
+              activeSection={activeSection}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+            />
+          </RoleGuard>
+        ) : (
+          <RoleGuard allowedRole="student">
+            <StudentDashboard
+              key={currentUser.id}
+              activeSection={activeSection}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+            />
+          </RoleGuard>
+        )}
+      </AppShell>
+    </motion.div>
   );
 }
 
