@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -33,7 +34,7 @@ interface AssignmentsContextValue {
 const AssignmentsContext = createContext<AssignmentsContextValue | undefined>(undefined);
 
 export function AssignmentsProvider({ children }: { children: ReactNode }) {
-  const { currentUser, students } = useAuth();
+  const { currentUser, students, syncUsers } = useAuth();
   const { addToast } = useToast();
 
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -45,6 +46,23 @@ export function AssignmentsProvider({ children }: { children: ReactNode }) {
     storage.getSimulateError()
   );
 
+  // Monotonically increasing request ID to ignore stale async responses
+  const requestIdRef = useRef<number>(0);
+  const mountedRef = useRef<boolean>(true);
+  const activeUserIdRef = useRef<string | null>(currentUser?.id ?? null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestIdRef.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
+    activeUserIdRef.current = currentUser?.id ?? null;
+  }, [currentUser?.id]);
+
   const allStudentIds = useMemo(() => students.map((s) => s.id), [students]);
 
   const setSimulateError = useCallback(
@@ -52,9 +70,9 @@ export function AssignmentsProvider({ children }: { children: ReactNode }) {
       setSimulateErrorState(enabled);
       storage.setSimulateError(enabled);
       addToast({
-        title: enabled ? 'Error simulation enabled' : 'Error simulation disabled',
+        title: enabled ? 'Error simulation ON' : 'Error simulation OFF',
         description: enabled
-          ? 'API requests will now fail so you can test retry states.'
+          ? 'The next load or action will fail so you can test retry states.'
           : 'API requests are back to normal.',
         variant: enabled ? 'warning' : 'info',
       });
@@ -63,35 +81,46 @@ export function AssignmentsProvider({ children }: { children: ReactNode }) {
   );
 
   const refresh = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setIsLoading(true);
     setError(null);
     try {
       const data = await mockApi.fetchAll();
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
       setAssignments(data.assignments);
       setSubmissions(data.submissions);
+      syncUsers(data.users);
     } catch (err) {
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
       const message =
         err instanceof Error ? err.message : 'Failed to load assignments.';
       setError(message);
     } finally {
-      setIsLoading(false);
+      if (mountedRef.current && requestId === requestIdRef.current) {
+        setIsLoading(false);
+      }
     }
-  }, []);
+  }, [syncUsers]);
 
+  // Re-fetch and reset transient state whenever the active user changes
   useEffect(() => {
+    setError(null);
+    setIsMutating(false);
     void refresh();
-  }, [refresh]);
+  }, [currentUser?.id, refresh]);
 
   const createAssignment = useCallback(
     async (values: AssignmentFormValues): Promise<boolean> => {
       if (!currentUser || currentUser.role !== 'admin') return false;
+      const actingUserId = currentUser.id;
       setIsMutating(true);
       try {
         const { assignment, newSubmissions } = await mockApi.createAssignment(
           values,
-          currentUser.id,
+          actingUserId,
           allStudentIds
         );
+        if (!mountedRef.current || activeUserIdRef.current !== actingUserId) return true;
         setAssignments((prev) => [assignment, ...prev]);
         setSubmissions((prev) => [...prev, ...newSubmissions]);
         addToast({
@@ -101,6 +130,7 @@ export function AssignmentsProvider({ children }: { children: ReactNode }) {
         });
         return true;
       } catch (err) {
+        if (!mountedRef.current || activeUserIdRef.current !== actingUserId) return false;
         addToast({
           title: 'Could not create assignment',
           description: err instanceof Error ? err.message : 'Please try again.',
@@ -108,7 +138,7 @@ export function AssignmentsProvider({ children }: { children: ReactNode }) {
         });
         return false;
       } finally {
-        setIsMutating(false);
+        if (mountedRef.current) setIsMutating(false);
       }
     },
     [currentUser, allStudentIds, addToast]
@@ -117,6 +147,7 @@ export function AssignmentsProvider({ children }: { children: ReactNode }) {
   const updateAssignment = useCallback(
     async (id: string, values: AssignmentFormValues): Promise<boolean> => {
       if (!currentUser || currentUser.role !== 'admin') return false;
+      const actingUserId = currentUser.id;
       setIsMutating(true);
       try {
         const { assignment, submissions: synced } = await mockApi.updateAssignment(
@@ -124,6 +155,7 @@ export function AssignmentsProvider({ children }: { children: ReactNode }) {
           values,
           allStudentIds
         );
+        if (!mountedRef.current || activeUserIdRef.current !== actingUserId) return true;
         setAssignments((prev) => prev.map((a) => (a.id === id ? assignment : a)));
         setSubmissions(synced);
         addToast({
@@ -133,6 +165,7 @@ export function AssignmentsProvider({ children }: { children: ReactNode }) {
         });
         return true;
       } catch (err) {
+        if (!mountedRef.current || activeUserIdRef.current !== actingUserId) return false;
         addToast({
           title: 'Could not update assignment',
           description: err instanceof Error ? err.message : 'Please try again.',
@@ -140,7 +173,7 @@ export function AssignmentsProvider({ children }: { children: ReactNode }) {
         });
         return false;
       } finally {
-        setIsMutating(false);
+        if (mountedRef.current) setIsMutating(false);
       }
     },
     [currentUser, allStudentIds, addToast]
@@ -149,10 +182,12 @@ export function AssignmentsProvider({ children }: { children: ReactNode }) {
   const deleteAssignment = useCallback(
     async (id: string): Promise<boolean> => {
       if (!currentUser || currentUser.role !== 'admin') return false;
+      const actingUserId = currentUser.id;
       const target = assignments.find((a) => a.id === id);
       setIsMutating(true);
       try {
         await mockApi.deleteAssignment(id);
+        if (!mountedRef.current || activeUserIdRef.current !== actingUserId) return true;
         setAssignments((prev) => prev.filter((a) => a.id !== id));
         setSubmissions((prev) => prev.filter((s) => s.assignmentId !== id));
         addToast({
@@ -164,6 +199,7 @@ export function AssignmentsProvider({ children }: { children: ReactNode }) {
         });
         return true;
       } catch (err) {
+        if (!mountedRef.current || activeUserIdRef.current !== actingUserId) return false;
         addToast({
           title: 'Could not delete assignment',
           description: err instanceof Error ? err.message : 'Please try again.',
@@ -171,7 +207,7 @@ export function AssignmentsProvider({ children }: { children: ReactNode }) {
         });
         return false;
       } finally {
-        setIsMutating(false);
+        if (mountedRef.current) setIsMutating(false);
       }
     },
     [currentUser, assignments, addToast]
@@ -180,16 +216,18 @@ export function AssignmentsProvider({ children }: { children: ReactNode }) {
   const submitAssignment = useCallback(
     async (assignmentId: string): Promise<boolean> => {
       if (!currentUser || currentUser.role !== 'student') return false;
+      const actingUserId = currentUser.id;
       setIsMutating(true);
       try {
-        const record = await mockApi.submitAssignment(assignmentId, currentUser.id);
+        const record = await mockApi.submitAssignment(assignmentId, actingUserId);
+        if (!mountedRef.current || activeUserIdRef.current !== actingUserId) return true;
         setSubmissions((prev) => {
           const exists = prev.some(
-            (s) => s.assignmentId === assignmentId && s.studentId === currentUser.id
+            (s) => s.assignmentId === assignmentId && s.studentId === actingUserId
           );
           if (exists) {
             return prev.map((s) =>
-              s.assignmentId === assignmentId && s.studentId === currentUser.id
+              s.assignmentId === assignmentId && s.studentId === actingUserId
                 ? record
                 : s
             );
@@ -206,6 +244,7 @@ export function AssignmentsProvider({ children }: { children: ReactNode }) {
         });
         return true;
       } catch (err) {
+        if (!mountedRef.current || activeUserIdRef.current !== actingUserId) return false;
         addToast({
           title: 'Submission failed',
           description: err instanceof Error ? err.message : 'Please try again.',
@@ -213,29 +252,44 @@ export function AssignmentsProvider({ children }: { children: ReactNode }) {
         });
         return false;
       } finally {
-        setIsMutating(false);
+        if (mountedRef.current) setIsMutating(false);
       }
     },
     [currentUser, assignments, addToast]
   );
 
   const resetDemoData = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setIsLoading(true);
     setError(null);
     try {
       const data = await mockApi.resetDemoData();
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
       setAssignments(data.assignments);
       setSubmissions(data.submissions);
+      syncUsers(data.users);
       setSimulateErrorState(false);
       addToast({
         title: 'Demo data restored',
         description: 'All seeded assignments and submissions have been reset.',
-        variant: 'info',
+        variant: 'success',
+      });
+    } catch (err) {
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
+      const message =
+        err instanceof Error ? err.message : 'Failed to reset demo data.';
+      setError(message);
+      addToast({
+        title: 'Reset failed',
+        description: message,
+        variant: 'error',
       });
     } finally {
-      setIsLoading(false);
+      if (mountedRef.current && requestId === requestIdRef.current) {
+        setIsLoading(false);
+      }
     }
-  }, [addToast]);
+  }, [addToast, syncUsers]);
 
   const getSubmissionFor = useCallback(
     (assignmentId: string, studentId: string): Submission | undefined => {
@@ -286,6 +340,7 @@ export function AssignmentsProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAssignmentsContext(): AssignmentsContextValue {
   const ctx = useContext(AssignmentsContext);
   if (!ctx) {
