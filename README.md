@@ -2,16 +2,20 @@
 
 A polished, responsive **Student Assignment & Review Dashboard** built with React 18, TypeScript, Tailwind CSS, and Framer Motion. It supports two distinct roles (**Student** and **Professor / Admin**) with seeded demo accounts, strict per-user data scoping, simulated API latency, and persistent `localStorage` storage.
 
-> **Live demo:** (https://assignment-review-dashboard-xd.vercel.app/)_ 
+> **Live demo:** [assignment-review-dashboard-xd.vercel.app](https://assignment-review-dashboard-xd.vercel.app/)  
 > **Demo video:** _Add walkthrough video URL_
 
 ---
 
 ## Screenshots
 
-| Login (Role Switcher) | Student Dashboard | Admin Dashboard | Dark Mode |
-| --- | --- | --- | --- |
-| _Screenshot placeholder_ | _Screenshot placeholder_ | _Screenshot placeholder_ | _Screenshot placeholder_ |
+| Login (Role Switcher) | Student Dashboard (Light Mode) |
+| --- | --- |
+| ![Login / Role Switcher](docs/screenshots/login-role-switcher.png) | ![Student Dashboard Light Mode](docs/screenshots/student-dashboard-light.png) |
+
+| Student Dashboard (Dark Mode) | Admin (Professor) Dashboard (Dark Mode) |
+| --- | --- |
+| ![Student Dashboard Dark Mode](docs/screenshots/student-dashboard-dark.png) | ![Admin Dashboard Dark Mode](docs/screenshots/admin-dashboard-dark.png) |
 
 ---
 
@@ -127,6 +131,8 @@ src/
 ---
 
 ## Component Architecture & Data Flow
+
+![System Architecture Diagram](docs/screenshots/architecture-diagram.png)
 
 1. **Storage Layer (`src/services/storage.ts`):** Safe JSON wrappers around `localStorage` for users, assignments, submissions, active session, theme preference, and error simulation state.
 2. **Mock API Layer (`src/services/mockApi.ts`):** Wraps storage reads/writes in async functions with 400–800 ms simulated latency and optional error injection so the UI demonstrates realistic loading skeletons, optimistic safety, and retry flows.
